@@ -10,6 +10,8 @@
 #define DEFAULT_NUM_THREADS 8
 #define DEFAULT_NUM_TIMING_ITERATIONS 3
 
+std::string g_current_test_name = "unknown";
+
 
 void usage(const char* progname, std::string *testnames, int num_tests) {
     printf("Usage: %s [options] testname\n", progname);
@@ -168,7 +170,8 @@ int main(int argc, char** argv)
 
                 // Create a new task system
                 ITaskSystem *t = selectTaskSystemRefImpl(num_threads, (TaskSystemType) i);
-
+                
+                g_current_test_name = test_names[test_id];
                 // Run test
                 TestResults result = test[test_id](t);
 

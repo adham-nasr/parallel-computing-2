@@ -17,6 +17,8 @@ class TaskSystemSerial: public ITaskSystem {
         TaskID runAsyncWithDeps(IRunnable* runnable, int num_total_tasks,
                                 const std::vector<TaskID>& deps);
         void sync();
+        int task_num;
+        std::vector<std::vector<double>> t;
 };
 
 /*
@@ -26,6 +28,8 @@ class TaskSystemSerial: public ITaskSystem {
  * of the ITaskSystem interface.
  */
 class TaskSystemParallelSpawn: public ITaskSystem {
+    private:
+        int num_threads_;
     public:
         TaskSystemParallelSpawn(int num_threads);
         ~TaskSystemParallelSpawn();
@@ -34,6 +38,9 @@ class TaskSystemParallelSpawn: public ITaskSystem {
         TaskID runAsyncWithDeps(IRunnable* runnable, int num_total_tasks,
                                 const std::vector<TaskID>& deps);
         void sync();
+        void threadProc(IRunnable* runnable,int threadId,int num_total_tasks);
+        int task_num;
+        std::vector< std::vector< std::vector< std::pair<int,double> > > > t;
 };
 
 /*
