@@ -74,7 +74,7 @@ void TaskSystemSerial::sync() {
  */
 
 const char* TaskSystemParallelSpawn::name() {
-    return "Parallel_and_Always_Spawn";
+    return "Parallel + Always Spawn";
 }
 
 TaskSystemParallelSpawn::TaskSystemParallelSpawn(int num_threads): ITaskSystem(num_threads) {
@@ -91,7 +91,7 @@ TaskSystemParallelSpawn::TaskSystemParallelSpawn(int num_threads): ITaskSystem(n
 }
 
 TaskSystemParallelSpawn::~TaskSystemParallelSpawn() {
-    std::string filename = g_current_test_name + "_" + this->name()  + ".csv";
+    std::string filename = g_current_test_name + "_" + "Parallel_and_Always_Spawn"  + ".csv";
     std::ofstream out(filename);
     for (int r = 0; r < this->task_num; r++) {
         for (size_t th = 0; th < this->t[r].size(); th++) {
@@ -105,12 +105,19 @@ TaskSystemParallelSpawn::~TaskSystemParallelSpawn() {
 void TaskSystemParallelSpawn::threadProc(IRunnable* runnable,int threadId,int num_total_tasks){
     // std::cout << "running thread " << threadId << std::endl;
     double start_time,end_time;
-    for (int i = threadId; i < num_total_tasks; i+=this->num_threads_) {
-            start_time = CycleTimer::currentSeconds();
-            runnable->runTask(i, num_total_tasks);
-            end_time = CycleTimer::currentSeconds();
-            this->t[this->task_num][threadId].push_back({i,(end_time-start_time)* 1e6});
+    int current_task = 0;
+    while(current_task < num_total_tasks)
+    {
+        start_time = CycleTimer::currentSeconds();
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            current_task = this->shared_tasks_index++;
         }
+        if(current_task < num_total_tasks)
+            runnable->runTask(current_task, num_total_tasks);
+        end_time = CycleTimer::currentSeconds();
+        this->t[this->task_num][threadId].push_back({current_task,(end_time-start_time)* 1e6});
+    }
 //    std:: cout << "ending thread " << threadId << std::endl;
 }
 
@@ -122,6 +129,7 @@ void TaskSystemParallelSpawn::run(IRunnable* runnable, int num_total_tasks) {
     // method in Part A.  The implementation provided below runs all
     // tasks sequentially on the calling thread.
     //
+    this->shared_tasks_index =0;
 
     
 

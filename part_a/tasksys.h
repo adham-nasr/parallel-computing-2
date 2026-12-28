@@ -2,7 +2,7 @@
 #define _TASKSYS_H
 
 #include "itasksys.h"
-
+#include <mutex>
 /*
  * TaskSystemSerial: This class is the student's implementation of a
  * serial task execution engine.  See definition of ITaskSystem in
@@ -41,6 +41,8 @@ class TaskSystemParallelSpawn: public ITaskSystem {
         void threadProc(IRunnable* runnable,int threadId,int num_total_tasks);
         int task_num;
         std::vector< std::vector< std::vector< std::pair<int,double> > > > t;
+        std::mutex mtx;
+        int shared_tasks_index;
 };
 
 /*
