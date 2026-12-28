@@ -3,6 +3,11 @@
 
 #include "itasksys.h"
 #include <mutex>
+#include <condition_variable>
+#include <thread>
+#include <atomic>
+
+
 /*
  * TaskSystemSerial: This class is the student's implementation of a
  * serial task execution engine.  See definition of ITaskSystem in
@@ -17,7 +22,7 @@ class TaskSystemSerial: public ITaskSystem {
         TaskID runAsyncWithDeps(IRunnable* runnable, int num_total_tasks,
                                 const std::vector<TaskID>& deps);
         void sync();
-        int task_num;
+        int bulk_task_num;
         std::vector<std::vector<double>> t;
 };
 
@@ -39,9 +44,10 @@ class TaskSystemParallelSpawn: public ITaskSystem {
                                 const std::vector<TaskID>& deps);
         void sync();
         void threadProc(IRunnable* runnable,int threadId,int num_total_tasks);
-        int task_num;
+        int bulk_task_num;
         std::vector< std::vector< std::vector< std::pair<int,double> > > > t;
         std::mutex mtx;
+        std::condition_variable  bulk_cv;
         int shared_tasks_index;
 };
 
@@ -52,6 +58,8 @@ class TaskSystemParallelSpawn: public ITaskSystem {
  * documentation of the ITaskSystem interface.
  */
 class TaskSystemParallelThreadPoolSpinning: public ITaskSystem {
+    private:
+        int num_threads_;    
     public:
         TaskSystemParallelThreadPoolSpinning(int num_threads);
         ~TaskSystemParallelThreadPoolSpinning();
@@ -60,6 +68,19 @@ class TaskSystemParallelThreadPoolSpinning: public ITaskSystem {
         TaskID runAsyncWithDeps(IRunnable* runnable, int num_total_tasks,
                                 const std::vector<TaskID>& deps);
         void sync();
+        IRunnable* runnable;
+		std::vector<std::thread> threads;
+        int num_total_tasks,num_total_tasks_const;
+        int bulk_task_num;
+        std::vector< std::vector< std::vector< std::pair<int,double> > > > t;
+        std::mutex num_total_tasks_mtx;
+        std::mutex bulk_mutex;
+        std::condition_variable  bulk_cv;
+        std::atomic<bool> kill;
+        int completed_tasks;
+        void threadProc(int threadId);
+
+
 };
 
 /*
@@ -77,6 +98,17 @@ class TaskSystemParallelThreadPoolSleeping: public ITaskSystem {
         TaskID runAsyncWithDeps(IRunnable* runnable, int num_total_tasks,
                                 const std::vector<TaskID>& deps);
         void sync();
+        IRunnable* runnable;
+		std::vector<std::thread> threads;
+        int num_total_tasks,num_total_tasks_const;
+        int bulk_task_num;
+        std::vector< std::vector< std::vector< std::pair<int,double> > > > t;
+        std::mutex num_total_tasks_mtx;
+        std::mutex bulk_mutex;
+        std::condition_variable  bulk_cv;
+        std::atomic<bool> kill;
+        int completed_tasks;
+        void threadProc(int threadId);
 };
 
 #endif
