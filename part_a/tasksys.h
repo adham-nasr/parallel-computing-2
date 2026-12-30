@@ -72,7 +72,7 @@ class TaskSystemParallelThreadPoolSpinning: public ITaskSystem {
 		std::vector<std::thread> threads;
         int num_total_tasks,num_total_tasks_const;
         int bulk_task_num;
-        std::vector< std::vector< std::vector< std::pair<int,double> > > > t;
+        std::vector< std::vector< std::vector< std::tuple<int,double,double> > > > t;
         std::mutex num_total_tasks_mtx;
         std::mutex bulk_mutex;
         std::condition_variable  bulk_cv;
@@ -90,6 +90,8 @@ class TaskSystemParallelThreadPoolSpinning: public ITaskSystem {
  * itasksys.h for documentation of the ITaskSystem interface.
  */
 class TaskSystemParallelThreadPoolSleeping: public ITaskSystem {
+    private:
+        int num_threads_;    
     public:
         TaskSystemParallelThreadPoolSleeping(int num_threads);
         ~TaskSystemParallelThreadPoolSleeping();
@@ -102,10 +104,10 @@ class TaskSystemParallelThreadPoolSleeping: public ITaskSystem {
 		std::vector<std::thread> threads;
         int num_total_tasks,num_total_tasks_const;
         int bulk_task_num;
-        std::vector< std::vector< std::vector< std::pair<int,double> > > > t;
+        std::vector< std::vector< std::vector< std::tuple<int,double,double> > > > t;
         std::mutex num_total_tasks_mtx;
         std::mutex bulk_mutex;
-        std::condition_variable  bulk_cv;
+        std::condition_variable bulk_cv;
         std::atomic<bool> kill;
         int completed_tasks;
         void threadProc(int threadId);

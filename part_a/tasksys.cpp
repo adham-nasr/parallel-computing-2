@@ -5,7 +5,8 @@
 #include <ctime>
 #include <fstream>       // Fixes: variable 'std::ofstream out' has incomplete type
 #include "CycleTimer.h" 
-	
+#include <iomanip>
+
 extern std::string g_current_test_name;
 
 IRunnable::~IRunnable() {}
@@ -210,10 +211,15 @@ TaskSystemParallelThreadPoolSpinning::~TaskSystemParallelThreadPoolSpinning() {
 	
     std::string filename = g_current_test_name + "_" + "Parallel_and_Thread_Pool_Spinning"  + ".csv";
     std::ofstream out(filename);
+    out << std::fixed << std::setprecision(3);
     for (int r = 0; r < this->bulk_task_num; r++) {
         for (size_t th = 0; th < this->t[r].size(); th++) {
             for (size_t tsk = 0; tsk < this->t[r][th].size(); tsk++){
-                out << r << "," << th+1 << "," << this->t[r][th][tsk].first << "," << this->t[r][th][tsk].second << "\n";
+                int task_id;
+                double start_time, end_time; 
+
+                std::tie(task_id, start_time, end_time) = this->t[r][th][tsk];
+                out << r << "," << th+1 << "," << task_id << "," << start_time << "," << end_time << "\n";
             }
         }
     }
@@ -237,7 +243,7 @@ void TaskSystemParallelThreadPoolSpinning::threadProc(int threadId){
             {
                 this->runnable->runTask(current_task, this->num_total_tasks_const);
                 end_time = CycleTimer::currentSeconds();
-                this->t[this->bulk_task_num][threadId].push_back({current_task,(end_time-start_time)* 1e6});
+                this->t[this->bulk_task_num][threadId].push_back({current_task,start_time* 1e6,end_time* 1e6});
                 {
                     std::lock_guard<std::mutex> lock(this->bulk_mutex);
                     this->completed_tasks ++;
@@ -328,7 +334,12 @@ TaskSystemParallelThreadPoolSleeping::TaskSystemParallelThreadPoolSleeping(int n
 
 TaskSystemParallelThreadPoolSleeping::~TaskSystemParallelThreadPoolSleeping() {
     
-    this->kill=1;
+    {
+        std::lock_guard<std::mutex> lock(this->bulk_mutex);
+        this->kill=1;
+    }
+    this->bulk_cv.notify_all();
+
 
 	
 	for (auto& t : this->threads) {
@@ -341,10 +352,16 @@ TaskSystemParallelThreadPoolSleeping::~TaskSystemParallelThreadPoolSleeping() {
 	
     std::string filename = g_current_test_name + "_" + "Parallel_and_Thread_Pool_Sleeping"  + ".csv";
     std::ofstream out(filename);
+
+    out << std::fixed << std::setprecision(3);
     for (int r = 0; r < this->bulk_task_num; r++) {
         for (size_t th = 0; th < this->t[r].size(); th++) {
             for (size_t tsk = 0; tsk < this->t[r][th].size(); tsk++){
-                out << r << "," << th+1 << "," << this->t[r][th][tsk].first << "," << this->t[r][th][tsk].second << "\n";
+                int task_id;
+                double start_time, end_time; 
+
+                std::tie(task_id, start_time, end_time) = this->t[r][th][tsk];
+                out << r << "," << th+1 << "," << task_id << "," << start_time << "," << end_time << "\n";
             }
         }
     }
@@ -356,7 +373,7 @@ void TaskSystemParallelThreadPoolSleeping::threadProc(int threadId){
     int current_task = 0;
     while(!(this->kill))
     {
-        while(this->num_total_tasks > 0)
+        while(true)
         {
             start_time = CycleTimer::currentSeconds();
             {
@@ -367,17 +384,28 @@ void TaskSystemParallelThreadPoolSleeping::threadProc(int threadId){
             {
                 this->runnable->runTask(current_task, this->num_total_tasks_const);
                 end_time = CycleTimer::currentSeconds();
-                this->t[this->bulk_task_num][threadId].push_back({current_task,(end_time-start_time)* 1e6});
+                this->t[this->bulk_task_num][threadId].push_back({current_task,start_time* 1e6,end_time* 1e6});
                 {
                     std::lock_guard<std::mutex> lock(this->bulk_mutex);
                     this->completed_tasks ++;
                     if(this->completed_tasks == this->num_total_tasks_const)
                     {
-                        this->bulk_cv.notify_one();
+                        this->bulk_cv.notify_all();
                     }
                 }
             }
+            else{
+                break;
+            }
         }
+        {
+            std::unique_lock<std::mutex> lock(this->bulk_mutex);
+            while(!(this->kill) && this->num_total_tasks <= 0)
+            {
+                this->bulk_cv.wait(lock);
+            }
+        }
+    
     }
 //    std:: cout << "ending thread " << threadId << std::endl;
 }
@@ -391,13 +419,16 @@ void TaskSystemParallelThreadPoolSleeping::run(IRunnable* runnable, int num_tota
     // tasks sequentially on the calling thread.
     //
     this->runnable = runnable;
-    this->num_total_tasks_const = num_total_tasks;
-    this->completed_tasks = 0;
+
     /// GIVE SIGNAL TO START
     {
-        std::lock_guard<std::mutex> lock(this->num_total_tasks_mtx);
+        std::lock_guard<std::mutex> lock(this->bulk_mutex);
+        std::lock_guard<std::mutex> lock2(this->num_total_tasks_mtx);
+        this->num_total_tasks_const = num_total_tasks;
+        this->completed_tasks = 0;
         this->num_total_tasks = num_total_tasks;
     }
+    this->bulk_cv.notify_all();
 
     // wait until all finish
     {
