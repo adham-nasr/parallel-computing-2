@@ -106,8 +106,8 @@ class TaskSystemParallelThreadPoolSleeping: public ITaskSystem {
         int bulk_task_num;
         std::vector< std::vector< std::vector< std::tuple<int,double,double> > > > t;
         std::mutex num_total_tasks_mtx;
-        std::mutex bulk_mutex;
-        std::condition_variable bulk_cv;
+        std::mutex bulk_mutex,done_mutex;
+        std::condition_variable bulk_cv,done_cv;
         std::atomic<bool> kill;
         int completed_tasks;
         void threadProc(int threadId);

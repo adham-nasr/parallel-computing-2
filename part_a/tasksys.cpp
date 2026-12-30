@@ -375,7 +375,7 @@ void TaskSystemParallelThreadPoolSleeping::threadProc(int threadId){
     {
         while(true)
         {
-            start_time = CycleTimer::currentSeconds();
+            // start_time = CycleTimer::currentSeconds();
             {
                 std::lock_guard<std::mutex> lock(this->num_total_tasks_mtx);
                 current_task = --this->num_total_tasks;
@@ -383,14 +383,14 @@ void TaskSystemParallelThreadPoolSleeping::threadProc(int threadId){
             if(current_task >= 0)
             {
                 this->runnable->runTask(current_task, this->num_total_tasks_const);
-                end_time = CycleTimer::currentSeconds();
-                this->t[this->bulk_task_num][threadId].push_back({current_task,start_time* 1e6,end_time* 1e6});
+                // end_time = CycleTimer::currentSeconds();
+                // this->t[this->bulk_task_num][threadId].push_back({current_task,start_time* 1e6,end_time* 1e6});
                 {
-                    std::lock_guard<std::mutex> lock(this->bulk_mutex);
+                    std::lock_guard<std::mutex> lock(this->done_mutex);
                     this->completed_tasks ++;
                     if(this->completed_tasks == this->num_total_tasks_const)
                     {
-                        this->bulk_cv.notify_all();
+                        this->done_cv.notify_one();
                     }
                 }
             }
@@ -405,7 +405,6 @@ void TaskSystemParallelThreadPoolSleeping::threadProc(int threadId){
                 this->bulk_cv.wait(lock);
             }
         }
-    
     }
 //    std:: cout << "ending thread " << threadId << std::endl;
 }
@@ -432,8 +431,8 @@ void TaskSystemParallelThreadPoolSleeping::run(IRunnable* runnable, int num_tota
 
     // wait until all finish
     {
-        std::unique_lock<std::mutex> lck(this->bulk_mutex);
-        while (this->completed_tasks < this->num_total_tasks_const) this->bulk_cv.wait(lck);
+        std::unique_lock<std::mutex> lck(this->done_mutex);
+        while (this->completed_tasks < this->num_total_tasks_const) this->done_cv.wait(lck);
     }
 
     this->bulk_task_num ++;
